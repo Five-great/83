@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>云群组 R2 · 双端同步实测台 v1</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --txt:#e7ebf2; --dim:#93a0b4; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; --pri:#4f8cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:16px 14px 60px}
+  h1{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:13px;margin:0 0 10px;color:#cbd5e1;font-weight:600;letter-spacing:.3px}
+  label{display:block;font-size:12px;color:var(--dim);margin:8px 0 4px}
+  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 10px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  input:focus,textarea:focus{outline:1px solid var(--pri);border-color:var(--pri)}
+  textarea{min-height:110px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>*{flex:1 1 150px}
+  button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  button.ghost{background:#252a34;color:var(--txt);border:1px solid var(--line)}
+  button.danger{background:#7f1d1d}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-weight:600;color:#dbe4f0}
+  .kv span{color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace;text-align:right;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--dim);font-weight:500}
+  td.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  #log{height:220px;overflow:auto;background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+  .t-ok{color:var(--ok)} .t-bad{color:var(--bad)} .t-warn{color:var(--warn)} .t-dim{color:var(--dim)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:#252a34;color:var(--dim);margin-left:6px}
+  .pill.on{background:#12351f;color:var(--ok)}
+  .steps{counter-reset:s;padding-left:0;list-style:none;margin:0}
+  .steps li{counter-increment:s;position:relative;padding-left:26px;margin:6px 0;font-size:12.5px;color:#c2ccdb}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;background:#252a34;color:#9aa7ba;font-size:11px;text-align:center;line-height:18px}
+  code{background:#252a34;padding:1px 5px;border-radius:4px;font-size:12px}
+  .hint{font-size:11.5px;color:var(--dim);margin-top:6px}
+</style>
+  <script type="module" crossorigin src="./assets/r2sync-BjuSUKuD.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="./assets/group-r2-Dk2RHDGk.js">
+</head>
+<body>
+<h1>云群组 · 自建 R2 通道实测台 <span class="pill" id="ver">v1</span></h1>
+<div class="sub">同一份 <code>src/core/group-r2.js</code>，电脑和手机各开一次，就能验证「建组 → 加入 → 互传主文件 → 传包 6 小时」。</div>
+
+<div class="card">
+  <h2>怎么试（两台设备各开一次这个页面）</h2>
+  <ol class="steps">
+    <li>A 机点「创建组」，把生成的邀请串发给 B 机（微信发纯文字即可）。</li>
+    <li>B 机粘到「加入组」里，点加入；两边都点「读 manifest」应当看到两台设备的主文件。</li>
+    <li>A 机改一段主文件内容点「写主文件」，B 机点「拉对端」——能拉到 A 的内容就算通。</li>
+    <li>任一台选一个 zip 传包，另一台在下面「包列表」里点下载，验证 6 小时时效。</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>通道与本机身份</h2>
+  <label>通道地址（Worker 自定义域）</label>
+  <input id="base" value="https://83.onem.de5.net" spellcheck="false" />
+  <div class="row">
+    <div><label>本机设备 ID</label><input id="dev" spellcheck="false" /></div>
+    <div><label>成员码（小写字母开头）</label><input id="code" value="a01" spellcheck="false" /></div>
+    <div><label>店铺 ID（本机存储分区）</label><input id="store" value="demo" spellcheck="false" /></div>
+  </div>
+  <div class="btns">
+    <button class="ghost" id="btnHealth">连通检查</button>
+    <button class="ghost" id="btnDev">换设备 ID</button>
+  </div>
+  <div class="hint">设备 ID 只在本机稳定即可；两台设备要用不同的设备 ID、成员码可以相同（同一成员的两个设备）。</div>
+</div>
+
+<div class="card">
+  <h2>组</h2>
+  <div id="grpInfo"></div>
+  <div class="btns">
+    <button id="btnCreate">创建组</button>
+    <button class="ghost" id="btnCopy">复制邀请串</button>
+    <button class="danger ghost" id="btnLeave">清掉本机记录</button>
+  </div>
+  <label>加入组（粘贴对方发来的邀请串 <code>83r2:组ID:密钥</code>）</label>
+  <input id="invite" placeholder="83r2:gxxxxxxx:xxxxxxxxxxxx" spellcheck="false" />
+  <div class="btns"><button class="ghost" id="btnJoin">加入组</button></div>
+</div>
+
+<div class="card">
+  <h2>组内现状（manifest）</h2>
+  <div class="btns"><button class="ghost" id="btnManifest">读 manifest</button></div>
+  <div id="manOut"><div class="hint">还没读。</div></div>
+</div>
+
+<div class="card">
+  <h2>主文件</h2>
+  <label>我这台要写出去的内容（JSON）</label>
+  <textarea id="main" spellcheck="false"></textarea>
+  <div class="btns">
+    <button id="btnPutMain">写主文件</button>
+    <button class="ghost" id="btnPull">拉对端主文件</button>
+    <button class="ghost" id="btnRenew">续期</button>
+  </div>
+  <div id="mainOut"></div>
+</div>
+
+<div class="card">
+  <h2>店铺包（6 小时）</h2>
+  <label>选一个文件（zip/json 都行，上限 100MB）</label>
+  <input type="file" id="packFile" />
+  <div class="btns"><button id="btnPutPack">上传包</button></div>
+  <div id="packOut"></div>
+</div>
+
+<div class="card">
+  <h2>撤销成员（仅创建者）</h2>
+  <label>创建者密钥 adminKey</label>
+  <input id="admin" placeholder="创建者密钥，只有建组那台有" spellcheck="false" />
+  <label>要撤销的成员码</label>
+  <input id="revokeCode" value="b01" spellcheck="false" />
+  <div class="btns"><button class="danger" id="btnRevoke">撤销</button></div>
+</div>
+
+<div class="card">
+  <h2>日志</h2>
+  <div class="btns"><button class="ghost" id="btnClearLog">清空</button></div>
+  <div id="log"></div>
+</div>
+
+</body>
+</html>
